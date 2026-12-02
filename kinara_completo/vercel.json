@@ -53,10 +53,5 @@
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     }
-  ],
-  "functions": {
-    "api/producto.js": {
-      "includeFiles": "*.html"
-    }
-  }
+  ]
 }

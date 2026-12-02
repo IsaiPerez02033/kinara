@@ -21,13 +21,24 @@ const recortar = (t, n) => {
   const s = String(t || '').replace(/\s+/g, ' ').trim();
   return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '').replace(/[\s.,;:]+$/, '') + '…' : s;
 };
-const archivo = (nombre) => fs.readFileSync(path.join(process.cwd(), nombre), 'utf8');
+// La plantilla es la página publicada del mismo despliegue (la CDN la sirve rápido).
+// En local, si existe el archivo, se lee del disco.
+const plantilla = async (req, ruta) => {
+  const local = path.join(process.cwd(), ruta === '/' ? 'index.html' : ruta.replace(/^\//, '') + '.html');
+  if (!process.env.VERCEL && fs.existsSync(local)) return fs.readFileSync(local, 'utf8');
+  const host = req.headers?.['x-forwarded-host'] || req.headers?.host;
+  const origen = host ? `https://${host}` : SITIO;
+  const r = await fetch(origen + ruta, { headers: { 'User-Agent': 'kinara-producto' } });
+  if (!r.ok) throw new Error(`No pude leer ${ruta}: ${r.status}`);
+  return r.text();
+};
 
-const noEncontrado = (res) => {
+const noEncontrado = async (req, res) => {
   res.statusCode = 404;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=60');
-  res.end(archivo('404.html'));
+  try { res.end(await plantilla(req, '/404')); }
+  catch { res.end('<!DOCTYPE html><meta charset="utf-8"><title>Página no encontrada — Kinara</title><p>Esta pieza ya no está. <a href="/">Ver la tienda</a></p>'); }
 };
 
 const buscar = async (clave) => {
@@ -36,7 +47,7 @@ const buscar = async (clave) => {
   return error ? null : (data && data[0]) || null;
 };
 
-const paginaDe = (p) => {
+const paginaDe = (p, base) => {
   const url = urlProducto(p);
   const precio = Number(p.precio);
   const fotos = [...new Set([...(p.imagenes || []), p.imagen_url].filter(Boolean).map(absoluta))];
@@ -65,7 +76,7 @@ const paginaDe = (p) => {
     },
   };
 
-  let html = archivo('index.html');
+  let html = base;
   const reemplazar = (patron, nuevo) => { html = html.replace(patron, nuevo); };
 
   // Las rutas del sitio son relativas a la raíz; esta página vive en /producto/
@@ -97,10 +108,10 @@ const paginaDe = (p) => {
 
 const manejar = async (req, res) => {
   const clave = String(req.query.slug || '').toLowerCase();
-  if (!clave || clave.length > 80 || !(SLUG.test(clave) || ES_UUID.test(clave))) return noEncontrado(res);
+  if (!clave || clave.length > 80 || !(SLUG.test(clave) || ES_UUID.test(clave))) return noEncontrado(req, res);
 
   const p = await buscar(clave);
-  if (!p) return noEncontrado(res);
+  if (!p) return noEncontrado(req, res);
 
   // /producto/<id> → /producto/<slug>, para que cada producto tenga una sola dirección
   if (ES_UUID.test(clave) && p.slug) {
@@ -109,11 +120,20 @@ const manejar = async (req, res) => {
     return res.end();
   }
 
+  let base;
+  try { base = await plantilla(req, '/'); }
+  catch {
+    // Sin plantilla, al menos la tienda con la ficha abierta
+    res.statusCode = 302;
+    res.setHeader('Location', '/');
+    return res.end();
+  }
+
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   // Unos minutos en la CDN: precio y existencias se refrescan solos
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400');
-  res.end(paginaDe(p));
+  res.end(paginaDe(p, base));
 };
 
 module.exports = manejar;
