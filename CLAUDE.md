@@ -20,6 +20,7 @@ Las fichas y los modelos descartados por licencia se anotan en `productos-nuevos
 | `kinara_completo/` | El sitio. Vercel publica `main` solo en cada push (direcciones sin `.html`). |
 | `kinara_completo/pages/admin.html` + `js/admin.js` | Panel: productos, secciones (crear, editar, foto, orden, ocultar, borrar), pedidos, cotizaciones, ajustes. |
 | `kinara_completo/js/secciones.js` | La tienda lee las secciones de la tabla `colecciones` y las acomoda en mosaico, filtros y pie. |
+| `kinara_completo/js/temporadas.js` | Colecciones de temporada (Navidad…): tabla `temporadas` + `producto_temporadas`. Banner arriba de categorías, botón en filtros y catálogo agrupado por sección; link `/#coleccion-<slug>`. En el panel: botón Colecciones y casillas en el editor de producto. |
 | `sql/` | Migraciones numeradas y Edge Functions (`*.ts`). |
 | `herramientas/render/` | Estudio de render en Blender (`estudio.py`, `foto_producto.py`, `tmf2obj.py`). |
 | `correos/` | Plantillas de correo de Supabase Auth. |

@@ -384,11 +384,11 @@
     }
   };
 
-  const prepararFotoSeccion = async (archivo) => {
+  const prepararFotoSeccion = async (archivo, lado = 1200) => {
     let bitmap;
     try { bitmap = await createImageBitmap(archivo); }
     catch { throw new Error(`No pude leer “${archivo.name}”. Usa JPG, PNG o WebP.`); }
-    const escala = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    const escala = Math.min(1, lado / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width * escala);
     canvas.height = Math.round(bitmap.height * escala);
@@ -535,9 +535,238 @@
     toast(`Sección ${nombre} creada. Agrégale productos para que aparezca en la tienda.`);
   };
 
+  /* ---------- Colecciones de temporada (tabla temporadas) ---------- */
+  // Navidad, Día de las madres…: juntan productos de varias secciones
+  const hoyCDMX = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
+  const slugDe = (texto) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'coleccion';
+  const fechaCorta = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+
+  const cargarTemporadas = async (forzar = false) => {
+    if (estado.temporadas && !forzar) return;
+    const [tR, pR] = await Promise.all([
+      db.from('temporadas').select('id, nombre, slug, descripcion, imagen_url, color, inicio, fin, activa, orden, created_at').order('orden').order('created_at'),
+      db.from('producto_temporadas').select('producto_id, temporada_id'),
+    ]);
+    // Sin sql/15 todavía no existen las tablas: el resto del panel sigue igual
+    estado.conTemporadas = !tR.error && !pR.error;
+    estado.temporadas = estado.conTemporadas ? tR.data : [];
+    estado.prodTemp = new Map();
+    (estado.conTemporadas ? pR.data : []).forEach(({ producto_id, temporada_id }) => {
+      if (!estado.prodTemp.has(producto_id)) estado.prodTemp.set(producto_id, new Set());
+      estado.prodTemp.get(producto_id).add(temporada_id);
+    });
+  };
+  const productosDeTemporada = (id) => estado.productos.filter((p) => estado.prodTemp?.get(p.id)?.has(id));
+
+  // En la tienda, en espera, terminada o apagada
+  const estadoTemporada = (t) => {
+    const hoy = hoyCDMX();
+    if (!t.activa) return { texto: 'Apagada', alAire: false };
+    if (t.inicio && t.inicio > hoy) return { texto: `Aparece el ${fechaCorta(t.inicio)}`, alAire: false };
+    if (t.fin && t.fin < hoy) return { texto: `Terminó el ${fechaCorta(t.fin)}`, alAire: false };
+    return { texto: t.fin ? `En la tienda hasta el ${fechaCorta(t.fin)}` : 'En la tienda', alAire: true };
+  };
+
+  const pintarTemporadas = () => {
+    const error = $('#temporadas-error');
+    error.hidden = estado.conTemporadas;
+    error.textContent = 'Para usar colecciones falta correr sql/15_colecciones_temporada.sql en Supabase.';
+    $('#btn-nueva-temporada').disabled = !estado.conTemporadas;
+    $('#temporadas-lista').innerHTML = estado.temporadas.map((t) => {
+      const n = productosDeTemporada(t.id).length;
+      const est = estadoTemporada(t);
+      const color = COLORES_SECCION.includes(t.color) ? `style="--color-cat: var(--${t.color})"` : '';
+      return `
+        <div class="a-seccion a-temporada ${est.alAire ? '' : 'oculta'}">
+          ${t.imagen_url ? `<span class="a-seccion-punto con-foto" aria-hidden="true"><img src="${escHTML(t.imagen_url)}" alt="" loading="lazy" /></span>`
+            : `<span class="a-seccion-punto" ${color} aria-hidden="true"></span>`}
+          <div class="a-seccion-nombre"><strong>${escHTML(t.nombre)}</strong>
+            <span><span class="a-temporada-estado ${est.alAire ? 'al-aire' : ''}">${escHTML(est.texto)}</span> · ${n ? `${n} ${n === 1 ? 'producto' : 'productos'}` : 'Sin productos'}</span></div>
+          <div class="a-seccion-acciones">
+            <button type="button" class="a-btn a-btn-chico" data-temporada-editar="${escHTML(t.id)}" aria-label="Editar ${escHTML(t.nombre)}">Editar</button>
+            <button type="button" class="a-btn a-btn-peligro a-btn-chico" data-temporada-borrar="${escHTML(t.id)}" aria-label="Borrar ${escHTML(t.nombre)}">Borrar</button>
+          </div>
+        </div>`;
+    }).join('') || (estado.conTemporadas ? vacio('Aún no hay colecciones.', ' Crea una, como Navidad, y luego marca sus productos en el editor.') : '');
+  };
+
+  const abrirTemporadas = async () => {
+    await cargarTemporadas(true);
+    pintarTemporadas();
+    $('#temporadas-dialogo').showModal();
+  };
+
+  let temporadaEditando = null;
+  let fotoTemporada = { archivo: null, vista: null, quitar: false };
+
+  const errorTemporada = (texto) => {
+    $('#temporada-error').textContent = texto;
+    $('#temporada-error').hidden = !texto;
+  };
+
+  const pintarFotoTemporada = () => {
+    const url = fotoTemporada.vista || (!fotoTemporada.quitar && temporadaEditando?.imagen_url) || null;
+    const color = $('#temporada-colores input:checked')?.value;
+    const vista = $('#temporada-foto-vista');
+    vista.style.setProperty('--muestra', color ? `var(--${color})` : '');
+    vista.innerHTML = url ? `<img src="${escHTML(url)}" alt="" />` : 'Sin foto';
+    $('#temporada-foto-quitar').hidden = !url;
+  };
+
+  const abrirTemporada = (id = null) => {
+    const t = id ? estado.temporadas.find((x) => x.id === id) : null;
+    temporadaEditando = t;
+    const usados = new Set(estado.temporadas.map((x) => x.color));
+    const sugerido = t ? (COLORES_SECCION.includes(t.color) ? t.color : null)
+      : ['bermellon', ...COLORES_SECCION].find((x) => !usados.has(x)) || 'bermellon';
+    $('#temporada-form').reset();
+    $('#temporada-colores').innerHTML = COLORES_SECCION.map((x) => `
+      <label title="${x}"><input type="radio" name="temporada-color" value="${x}" aria-label="${x}" /><span style="--muestra: var(--${x})"></span></label>`).join('');
+    if (sugerido) $(`#temporada-colores input[value="${sugerido}"]`).checked = true;
+    $('#temporada-titulo').textContent = t ? `Editar ${t.nombre}` : 'Nueva colección';
+    $('#temporada-guardar').textContent = t ? 'Guardar' : 'Crear colección';
+    $('#temporada-nombre').value = t?.nombre || '';
+    $('#temporada-descripcion').value = t?.descripcion || '';
+    $('#temporada-inicio').value = t?.inicio || '';
+    $('#temporada-fin').value = t?.fin || '';
+    $('#temporada-activa').checked = t ? t.activa : true;
+    errorTemporada('');
+    if (fotoTemporada.vista) URL.revokeObjectURL(fotoTemporada.vista);
+    fotoTemporada = { archivo: null, vista: null, quitar: false };
+    pintarFotoTemporada();
+    $('#temporada-dialogo').showModal();
+    $('#temporada-nombre').focus();
+  };
+
+  const elegirFotoTemporada = async (archivo) => {
+    if (!archivo) return;
+    errorTemporada('');
+    try {
+      const { blob } = await prepararFotoSeccion(archivo, 1600);
+      if (fotoTemporada.vista) URL.revokeObjectURL(fotoTemporada.vista);
+      fotoTemporada = { archivo: blob, vista: URL.createObjectURL(blob), quitar: false };
+      pintarFotoTemporada();
+    } catch (err) {
+      errorTemporada(err.message);
+    }
+  };
+
+  const subirFotoTemporada = async (id) => {
+    const blob = fotoTemporada.archivo;
+    const ext = { 'image/webp': 'webp', 'image/png': 'png' }[blob.type] || 'jpg';
+    const ruta = `temporadas/${id}/${Date.now()}.${ext}`;
+    const { error } = await db.storage.from(BUCKET).upload(ruta, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
+    if (error) throw new Error('No se pudo subir la foto. ' + (error.message || ''));
+    return db.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl;
+  };
+
+  // El link de la colección no cambia al editar el nombre, para no romper links compartidos
+  const slugLibre = (nombre) => {
+    const base = slugDe(nombre);
+    const usados = new Set(estado.temporadas.map((t) => t.slug));
+    let slug = base;
+    for (let i = 2; usados.has(slug); i++) slug = `${base.slice(0, 46)}-${i}`;
+    return slug;
+  };
+
+  const guardarTemporada = async (e) => {
+    e.preventDefault();
+    const t = temporadaEditando;
+    const nombre = $('#temporada-nombre').value.trim().replace(/\s+/g, ' ');
+    const inicio = $('#temporada-inicio').value || null;
+    const fin = $('#temporada-fin').value || null;
+    if (nombre.length < 2) { errorTemporada('Escribe un nombre de al menos 2 letras.'); $('#temporada-nombre').focus(); return; }
+    if (estado.temporadas.some((x) => x.id !== t?.id && x.nombre.toLowerCase() === nombre.toLowerCase())) {
+      errorTemporada(`Ya existe la colección ${nombre}.`); $('#temporada-nombre').focus(); return;
+    }
+    if (inicio && fin && fin < inicio) { errorTemporada('La fecha en que se quita va después de la fecha en que aparece.'); $('#temporada-fin').focus(); return; }
+
+    const id = t?.id || crypto.randomUUID();
+    const campos = {
+      nombre,
+      descripcion: $('#temporada-descripcion').value.trim() || null,
+      color: $('#temporada-colores input:checked')?.value || null,
+      inicio, fin,
+      activa: $('#temporada-activa').checked,
+    };
+    const boton = $('#temporada-guardar');
+    const textoBoton = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = 'Guardando…';
+    errorTemporada('');
+    try {
+      if (fotoTemporada.archivo) campos.imagen_url = await subirFotoTemporada(id);
+      else if (fotoTemporada.quitar) campos.imagen_url = null;
+    } catch (err) {
+      boton.disabled = false;
+      boton.textContent = textoBoton;
+      errorTemporada(err.message);
+      return;
+    }
+    const orden = Math.max(0, ...estado.temporadas.map((x) => x.orden || 0)) + 1;
+    const { error } = t
+      ? await db.from('temporadas').update(campos).eq('id', id)
+      : await db.from('temporadas').insert({ id, slug: slugLibre(nombre), orden, ...campos });
+    boton.disabled = false;
+    boton.textContent = textoBoton;
+    if (error && campos.imagen_url) borrarArchivos([rutaDeUrl(campos.imagen_url)]);
+    if (error) {
+      errorTemporada(error.code === '23505' ? `Ya existe la colección ${nombre}.`
+        : error.code === '42P01' || error.code === 'PGRST205' ? 'Falta correr sql/15_colecciones_temporada.sql en Supabase.'
+        : 'No se pudo guardar. ' + (error.message || ''));
+      return;
+    }
+    if (t && 'imagen_url' in campos && t.imagen_url) borrarArchivos([rutaDeUrl(t.imagen_url)]);
+    $('#temporada-dialogo').close();
+    await cargarTemporadas(true);
+    if ($('#temporadas-dialogo').open) pintarTemporadas();
+    if (estado.editor) pintarTemporadasEditor(new Set($$('#ed-temporadas input:checked').map((i) => i.value)));
+    toast(t ? `Colección ${nombre} guardada` : `Colección ${nombre} creada. Marca sus productos desde el editor de cada uno.`);
+  };
+
+  const borrarTemporada = async (id) => {
+    const t = estado.temporadas.find((x) => x.id === id);
+    if (!t) return;
+    const n = productosDeTemporada(id).length;
+    if (!confirm(`¿Borrar la colección “${t.nombre}”?${n ? `\n\nSus ${n} productos no se borran: siguen en su sección.` : ''}\n\nSi solo quieres quitarla de la tienda, mejor apágala desde Editar.`)) return;
+    const { error } = await db.from('temporadas').delete().eq('id', id);
+    if (error) { $('#temporadas-error').textContent = 'No se pudo borrar. ' + (error.message || ''); $('#temporadas-error').hidden = false; return; }
+    if (t.imagen_url) borrarArchivos([rutaDeUrl(t.imagen_url)]);
+    await cargarTemporadas(true);
+    pintarTemporadas();
+    toast(`Colección ${t.nombre} borrada`);
+  };
+
+  // Casillas del editor de producto
+  const pintarTemporadasEditor = (marcadas) => {
+    $('#ed-temporadas-seccion').hidden = !estado.conTemporadas || !estado.temporadas.length;
+    $('#ed-temporadas').innerHTML = estado.temporadas.map((t) => {
+      const est = estadoTemporada(t);
+      const color = COLORES_SECCION.includes(t.color) ? ` style="--color-cat: var(--${t.color})"` : '';
+      return `<label${color}><input type="checkbox" value="${escHTML(t.id)}" ${marcadas.has(t.id) ? 'checked' : ''} />
+        ${escHTML(t.nombre)}${est.alAire ? '' : ` <small>(${escHTML(est.texto.toLowerCase())})</small>`}</label>`;
+    }).join('');
+  };
+
+  // Guarda en producto_temporadas lo que cambió en las casillas
+  const guardarTemporadasProducto = async (productoId) => {
+    if (!estado.conTemporadas || !estado.temporadas.length) return null;
+    const antes = estado.prodTemp.get(productoId) || new Set();
+    const ahora = new Set($$('#ed-temporadas input:checked').map((i) => i.value));
+    const agregar = [...ahora].filter((id) => !antes.has(id));
+    const quitar = [...antes].filter((id) => !ahora.has(id));
+    const errores = (await Promise.all([
+      agregar.length ? db.from('producto_temporadas').insert(agregar.map((temporada_id) => ({ producto_id: productoId, temporada_id }))) : null,
+      quitar.length ? db.from('producto_temporadas').delete().eq('producto_id', productoId).in('temporada_id', quitar) : null,
+    ])).filter((r) => r?.error);
+    if (!errores.length) estado.prodTemp.set(productoId, ahora);
+    return errores[0]?.error || null;
+  };
+
   const cargarProductos = async () => {
     $('#productos-lista').innerHTML = cargando(5);
-    await cargarCategorias();
+    await Promise.all([cargarCategorias(), cargarTemporadas(true)]);
     const { data, error } = await db
       .from('productos')
       .select('id, nombre, descripcion, precio, imagen_url, imagenes, materiales, dimensiones, acabado, destacado, nuevo, activo, coleccion_id, created_at, colecciones (nombre, activa), inventario (stock_actual, stock_minimo)')
@@ -680,6 +909,8 @@
     $('#ed-destacado').checked = !!p?.destacado;
     $('#ed-nuevo').checked = p ? !!p.nuevo : true;
     $('#ed-eliminar').hidden = !p;
+    await cargarTemporadas();
+    pintarTemporadasEditor(new Set(p ? estado.prodTemp.get(p.id) || [] : []));
     $$('#editor [aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
     mostrarErrorEditor('');
     pintarFotos();
@@ -859,6 +1090,8 @@
       : await SupabaseDB.actualizarProducto(ed.id, campos);
 
     let errorStock = null;
+    let errorTemporadas = null;
+    if (!res.error) errorTemporadas = await guardarTemporadasProducto(ed.id);
     if (!res.error) {
       const previo = estado.productos.find((x) => x.id === ed.id);
       if (ed.nuevo || stockDe(previo) !== stock) {
@@ -880,7 +1113,8 @@
 
     toast(errorStock
       ? 'Producto guardado, pero el stock no. Ajústalo en la lista.'
-      : ed.nuevo ? `${campos.nombre} creado` : 'Cambios guardados', errorStock ? 'error' : 'ok');
+      : errorTemporadas ? 'Producto guardado, pero sus colecciones no. Vuelve a marcarlas.'
+      : ed.nuevo ? `${campos.nombre} creado` : 'Cambios guardados', errorStock || errorTemporadas ? 'error' : 'ok');
     await cerrarEditor({ guardado: true });
     cargarProductos();
   };
@@ -1436,10 +1670,28 @@
     editor.addEventListener('submit', guardarProducto);
     $('#ed-eliminar').addEventListener('click', eliminarProducto);
     $('#editor-velo').addEventListener('click', () => cerrarEditor());
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && estado.editor && !$('#seccion-dialogo').open && !$('#secciones-dialogo').open) cerrarEditor(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && estado.editor && !$('#seccion-dialogo').open && !$('#secciones-dialogo').open && !$('#temporada-dialogo').open && !$('#temporadas-dialogo').open) cerrarEditor(); });
 
     $('#btn-nuevo').addEventListener('click', () => abrirEditor());
     $('#btn-secciones').addEventListener('click', abrirSecciones);
+    $('#btn-temporadas').addEventListener('click', abrirTemporadas);
+    $('#btn-nueva-temporada').addEventListener('click', () => abrirTemporada());
+    $('[data-cerrar-temporadas]').addEventListener('click', () => $('#temporadas-dialogo').close());
+    $('#temporadas-lista').addEventListener('click', (e) => {
+      const ed = e.target.closest('[data-temporada-editar]');
+      if (ed) abrirTemporada(ed.dataset.temporadaEditar);
+      const b = e.target.closest('[data-temporada-borrar]');
+      if (b) borrarTemporada(b.dataset.temporadaBorrar);
+    });
+    $('#temporada-form').addEventListener('submit', guardarTemporada);
+    $('#temporada-foto').addEventListener('change', (e) => { elegirFotoTemporada(e.target.files[0]); e.target.value = ''; });
+    $('#temporada-foto-quitar').addEventListener('click', () => {
+      if (fotoTemporada.vista) URL.revokeObjectURL(fotoTemporada.vista);
+      fotoTemporada = { archivo: null, vista: null, quitar: true };
+      pintarFotoTemporada();
+    });
+    $('#temporada-colores').addEventListener('change', pintarFotoTemporada);
+    $('[data-cerrar-temporada]').addEventListener('click', () => $('#temporada-dialogo').close());
     $('#btn-nueva-seccion').addEventListener('click', () => abrirNuevaSeccion());
     $('[data-cerrar-secciones]').addEventListener('click', () => $('#secciones-dialogo').close());
     $('#secciones-lista').addEventListener('change', (e) => {

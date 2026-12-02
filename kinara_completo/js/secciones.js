@@ -161,7 +161,7 @@ const ModuloSecciones = (() => {
       hijos.forEach((h) => padre.insertBefore(h, antesDe));
       return true;
     };
-    ordenarHijos(document.querySelector('.filtros-coleccion'), '.filtro-btn:not([data-coleccion="Todos"])', (b) => b.dataset.coleccion);
+    ordenarHijos(document.querySelector('.filtros-coleccion'), '.filtro-btn:not([data-coleccion="Todos"]):not(.filtro-temporada)', (b) => b.dataset.coleccion);
     ordenarHijos(document.querySelector('.footer-links[aria-label="Categorías"]'), '[data-filtro]', (a) => a.dataset.filtro);
     const mosaico = document.querySelector('.categorias-grid');
     return ordenarHijos(mosaico, '.categoria[data-filtro]', (a) => a.dataset.filtro, mosaico?.querySelector('.categoria-medida'));

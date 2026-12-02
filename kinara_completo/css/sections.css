@@ -920,3 +920,150 @@
 @supports (color: color-mix(in oklab, red, blue)) {
   .catalogo-barra { background-color: color-mix(in oklab, var(--color-negro) 88%, transparent); }
 }
+
+/* -------------------------------------------------------
+   COLECCIONES DE TEMPORADA (temporadas.js)
+   Banner arriba de las categorías; en el catálogo, sus
+   productos se agrupan por sección.
+   ------------------------------------------------------- */
+.temporadas {
+  display: grid;
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+  margin-bottom: var(--espacio-xl);
+}
+.temporadas--varias { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+
+.temporada-banner {
+  --tinta-banner: var(--tinta);
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(280px, 34vw, 440px);
+  padding: clamp(1.35rem, 3vw, 2.5rem);
+  border-radius: var(--radio-lg);
+  overflow: hidden;
+  color: var(--tinta-banner);
+  isolation: isolate;
+}
+.temporada-banner.cama { background-color: var(--filamento); }
+.temporada-banner.oscuro,
+.temporada-banner.con-foto { --tinta-banner: var(--hueso); }
+
+.temporada-foto {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.7s var(--curva-salida);
+}
+/* La foto se oscurece del lado del texto, con el tono de la colección */
+.temporada-banner.con-foto::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--filamento) 30%, rgba(27, 29, 33, 0.82)) 0%, rgba(27, 29, 33, 0.35) 52%, rgba(27, 29, 33, 0) 78%),
+    linear-gradient(to top, rgba(27, 29, 33, 0.5), rgba(27, 29, 33, 0) 45%);
+}
+
+.temporada-texto { display: grid; gap: 0.7rem; max-width: 34rem; }
+.temporada-etiqueta {
+  font-family: var(--fuente-mono);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  opacity: 0.85;
+}
+.temporada-banner h3 {
+  font-size: var(--texto-3xl);
+  font-stretch: 108%;
+  letter-spacing: -0.028em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.temporadas--varias .temporada-banner h3 { font-size: var(--texto-2xl); }
+.temporada-banner p { max-width: 30rem; color: inherit; opacity: 0.86; text-wrap: pretty; }
+.temporada-cta {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  min-height: 44px;
+  padding: 0.55rem 1.15rem;
+  border-radius: var(--radio-full);
+  background-color: var(--tinta-banner);
+  color: var(--filamento);
+  font-size: var(--texto-sm);
+  font-weight: 600;
+  transition: transform 0.25s var(--curva-salida);
+}
+.temporada-banner.con-foto .temporada-cta { color: var(--tinta); }
+.temporada-cta small {
+  font-family: var(--fuente-mono);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  opacity: 0.7;
+}
+.temporada-banner:active .temporada-cta { transform: scale(0.97); }
+.temporada-banner:focus-visible { outline: 3px solid var(--tinta); outline-offset: 3px; }
+
+@media (hover: hover) {
+  .temporada-banner:hover .temporada-foto { transform: scale(1.035); }
+  .temporada-banner:hover .temporada-cta { transform: translateX(4px); }
+}
+
+/* Botón de la colección en los filtros: con un punto de su color */
+.filtro-temporada { display: inline-flex; align-items: center; gap: 0.45rem; }
+.filtro-temporada::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background-color: var(--filamento);
+}
+
+/* Catálogo agrupado por sección */
+.catalogo-grid.agrupado { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espacio-xl); }
+.catalogo-grid.agrupado > * { border-radius: 0; overflow: visible; box-shadow: none; }
+.catalogo-grupo-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: var(--texto-xl);
+  letter-spacing: -0.015em;
+}
+.catalogo-grupo-titulo::before {
+  content: '';
+  align-self: center;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+  background-color: var(--filamento, var(--hueso));
+}
+.catalogo-grupo-titulo span {
+  font-family: var(--fuente-mono);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  color: var(--color-blanco-dim);
+}
+.catalogo-grupo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+  margin-top: var(--espacio-sm);
+}
+.catalogo-grupo-grid > * {
+  border-radius: var(--radio-lg);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--color-borde);
+}
+
+@media (max-width: 640px) {
+  .temporada-banner { min-height: 360px; }
+  .temporada-banner.con-foto::before {
+    background: linear-gradient(to top, color-mix(in srgb, var(--filamento) 25%, rgba(27, 29, 33, 0.86)) 0%, rgba(27, 29, 33, 0.45) 50%, rgba(27, 29, 33, 0) 80%);
+  }
+}

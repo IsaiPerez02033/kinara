@@ -26,6 +26,7 @@ const ModuloCatalogo = (() => {
   let ordenActivo  = 'destacado';
   let canalTiempoReal = null;
   let resenas = new Map();   // producto_id → { promedio, total }
+  let temporadas = new Map(); // 'temporada:<id>' → { nombre, productos: Set }  (temporadas.js)
 
   /* --- Carga inicial desde Supabase --- */
   const cargarProductos = async () => {
@@ -67,9 +68,12 @@ const ModuloCatalogo = (() => {
 
   /* --- Filtrado y ordenamiento en memoria --- */
   const obtenerProductosFiltrados = () => {
+    const temporada = temporadas.get(filtroActivo);
     let filtrados = filtroActivo === 'Todos'
       ? [...todosLosProductos]
-      : todosLosProductos.filter(p => (p.coleccion_nombre || '').replace('Kinara ', '') === filtroActivo);
+      : temporada
+        ? todosLosProductos.filter(p => temporada.productos.has(p.id))
+        : todosLosProductos.filter(p => (p.coleccion_nombre || '').replace('Kinara ', '') === filtroActivo);
 
     switch (ordenActivo) {
       case 'precio-asc':  filtrados.sort((a,b) => parseFloat(a.precio) - parseFloat(b.precio)); break;
@@ -172,7 +176,27 @@ const ModuloCatalogo = (() => {
       </div>`;
       return;
     }
-    grid.innerHTML = productos.map((p) => generarTarjeta(p, enCambio)).join('');
+    // En una colección de temporada, los productos van agrupados por sección
+    const agrupar = temporadas.has(filtroActivo);
+    grid.classList.toggle('agrupado', agrupar);
+    grid.setAttribute('role', agrupar ? 'presentation' : 'list');
+    if (agrupar) {
+      const orden = [...document.querySelectorAll('.filtros-coleccion .filtro-btn:not(.filtro-temporada)')].map((b) => b.dataset.coleccion);
+      const grupos = new Map();
+      productos.forEach((p) => {
+        const cat = (p.coleccion_nombre || '').replace('Kinara ', '');
+        if (!grupos.has(cat)) grupos.set(cat, []);
+        grupos.get(cat).push(p);
+      });
+      const pos = (c) => { const i = orden.indexOf(c); return i < 0 ? 99 : i; };
+      grid.innerHTML = [...grupos].sort(([a], [b]) => pos(a) - pos(b)).map(([cat, lista]) => `
+        <section class="catalogo-grupo" data-categoria="${escHTML(cat)}" aria-label="${escHTML(cat)}">
+          <h3 class="catalogo-grupo-titulo">${escHTML(cat)} <span>${lista.length}</span></h3>
+          <div class="catalogo-grupo-grid" role="list">${lista.map((p) => generarTarjeta(p, enCambio)).join('')}</div>
+        </section>`).join('');
+    } else {
+      grid.innerHTML = productos.map((p) => generarTarjeta(p, enCambio)).join('');
+    }
     if (enCambio) return;
     if (window.Movimiento) Movimiento.revelar(grid.querySelectorAll('.reveal'));
     else setTimeout(() => grid.querySelectorAll('.reveal').forEach(el=>el.classList.add('visible')), 50);
@@ -180,6 +204,8 @@ const ModuloCatalogo = (() => {
 
   const activarFiltro = (col) => {
     filtroActivo = col;
+    // Al salir de una colección, el link deja de apuntarle
+    if (!temporadas.has(col) && location.hash.startsWith('#coleccion-')) history.replaceState(null, '', location.pathname + location.search);
     document.querySelectorAll('.filtro-btn').forEach(b => {
       const activo = b.dataset.coleccion===col;
       b.classList.toggle('activo', activo);
@@ -208,7 +234,9 @@ const ModuloCatalogo = (() => {
     iniciarTiempoReal();
   };
 
-  return { iniciar, activarFiltro, cambiarOrden, reintentar,
+  const ponerTemporadas = (mapa) => { temporadas = mapa; if (temporadas.has(filtroActivo)) renderizarCatalogo(); };
+
+  return { iniciar, activarFiltro, cambiarOrden, reintentar, ponerTemporadas,
            obtenerProducto: (id) => todosLosProductos.find(p=>p.id===id), obtenerEstadoStock,
            resumenResenas: (id) => resenas.get(id) };
 })();

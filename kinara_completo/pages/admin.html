@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="../css/variables.css?v=3" />
-  <link rel="stylesheet" href="../css/admin.css?v=3" />
+  <link rel="stylesheet" href="../css/admin.css?v=4" />
   <link rel="stylesheet" href="../css/movimiento.css?v=3" />
 </head>
 
@@ -120,6 +120,7 @@
             <p class="a-subtitulo" id="productos-conteo"></p>
           </div>
           <div class="a-cabecera-acciones">
+            <button type="button" class="a-btn" id="btn-temporadas">Colecciones</button>
             <button type="button" class="a-btn" id="btn-secciones">Secciones</button>
             <button type="button" class="a-btn a-btn-primario" id="btn-nuevo">+ Nuevo producto</button>
           </div>
@@ -324,6 +325,12 @@
           <span>Marcar como nuevo</span></label>
       </section>
 
+      <section class="a-editor-seccion" id="ed-temporadas-seccion" hidden>
+        <h3>Colecciones</h3>
+        <p class="a-ayuda">Además de su sección, el producto sale en las colecciones que marques.</p>
+        <div class="a-temporadas-marcas" id="ed-temporadas"></div>
+      </section>
+
       <p class="a-error-form" id="editor-error" role="alert" hidden></p>
     </div>
 
@@ -386,11 +393,74 @@
     </form>
   </dialog>
 
+  <!-- COLECCIONES DE TEMPORADA -->
+  <dialog class="a-dialogo a-dialogo-ancho" id="temporadas-dialogo" aria-labelledby="temporadas-titulo">
+    <div class="a-dialogo-caja">
+      <h2 id="temporadas-titulo">Colecciones</h2>
+      <p class="a-ayuda">Una colección junta productos de varias secciones, como Navidad o Día de las madres. En la tienda sale como banner y, al abrirla, sus productos se ven agrupados por sección. Los productos se agregan desde su editor.</p>
+      <div class="a-secciones" id="temporadas-lista"></div>
+      <p class="a-error-form" id="temporadas-error" role="alert" hidden></p>
+      <div class="a-dialogo-pie">
+        <button type="button" class="a-btn a-empuja-der" id="btn-nueva-temporada">+ Nueva colección</button>
+        <button type="button" class="a-btn a-btn-primario" data-cerrar-temporadas>Listo</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="a-dialogo" id="temporada-dialogo" aria-labelledby="temporada-titulo">
+    <form id="temporada-form" novalidate>
+      <h2 id="temporada-titulo">Nueva colección</h2>
+      <div class="a-campo">
+        <label class="a-label" for="temporada-nombre">Nombre</label>
+        <input id="temporada-nombre" class="a-input" maxlength="40" placeholder="Navidad" required autocomplete="off" />
+      </div>
+      <div class="a-campo">
+        <label class="a-label" for="temporada-descripcion">Frase corta <em>(opcional)</em></label>
+        <input id="temporada-descripcion" class="a-input" maxlength="160" placeholder="Luces, adornos y regalos hechos en el taller." autocomplete="off" />
+      </div>
+      <div class="a-campo">
+        <span class="a-label" id="temporada-foto-etiqueta">Foto del banner <em>(opcional)</em></span>
+        <div class="a-seccion-foto">
+          <div class="a-seccion-foto-vista a-temporada-foto-vista" id="temporada-foto-vista" aria-labelledby="temporada-foto-etiqueta"></div>
+          <div class="a-seccion-foto-acciones">
+            <label class="a-btn a-btn-chico">Subir foto
+              <input type="file" id="temporada-foto" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden />
+            </label>
+            <button type="button" class="a-btn a-btn-chico a-btn-peligro" id="temporada-foto-quitar" hidden>Quitar</button>
+            <p class="a-ayuda">Horizontal, con los productos juntos. Llena todo el banner; el texto va encima a la izquierda.</p>
+          </div>
+        </div>
+      </div>
+      <div class="a-dos">
+        <div class="a-campo">
+          <label class="a-label" for="temporada-inicio">Aparece el <em>(opcional)</em></label>
+          <input id="temporada-inicio" class="a-input" type="date" />
+        </div>
+        <div class="a-campo">
+          <label class="a-label" for="temporada-fin">Se quita después del <em>(opcional)</em></label>
+          <input id="temporada-fin" class="a-input" type="date" />
+        </div>
+      </div>
+      <p class="a-ayuda">Sin fechas, se ve mientras esté prendida.</p>
+      <fieldset class="a-campo a-colores">
+        <legend class="a-label">Color</legend>
+        <div class="a-colores-lista" id="temporada-colores"></div>
+      </fieldset>
+      <label class="a-switch"><input type="checkbox" id="temporada-activa" />
+        <span>Prendida<small>Apagada no se ve en la tienda aunque esté en fechas.</small></span></label>
+      <p class="a-error-form" id="temporada-error" role="alert" hidden></p>
+      <div class="a-dialogo-pie">
+        <button type="button" class="a-btn" data-cerrar-temporada>Cancelar</button>
+        <button type="submit" class="a-btn a-btn-primario" id="temporada-guardar">Crear colección</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="a-toasts" id="toasts" aria-live="polite"></div>
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
   <script defer src="../js/movimiento.js"></script>
   <script defer src="../js/lib/supabase.js"></script>
-  <script defer src="../js/admin.js?v=7"></script>
+  <script defer src="../js/admin.js?v=8"></script>
 </body>
 </html>
