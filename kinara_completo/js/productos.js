@@ -483,7 +483,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (desdeLink?.id) {
     ModuloProducto.abrirDetalle(desdeLink.id);
     document.addEventListener('kinara:detalle-cerrado', () => {
-      if (location.pathname.startsWith('/producto/')) history.replaceState(null, '', '/' + location.search);
+      if (!location.pathname.startsWith('/producto/')) return;
+      history.replaceState(null, '', '/' + location.search);
+      document.title = 'Kinara — Impresión 3D a tu medida';
     }, { once: true });
   }
   if (document.getElementById('catalogo-grid')) await ModuloCatalogo.iniciar();
