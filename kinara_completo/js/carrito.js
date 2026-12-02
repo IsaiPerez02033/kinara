@@ -61,6 +61,7 @@ const ModuloCarrito = (() => {
 
     guardarEnStorage();
     actualizarUI();
+    if (typeof ModuloCanales !== 'undefined') ModuloCanales.medir('agregar_carrito', { valor: items.find(i => i.id === productoId)?.precio });
     mostrarMensaje(`"${items.find(i=>i.id===productoId)?.nombre}" agregado`);
     if (window.Movimiento && origen) {
       Movimiento.confirmarBoton(origen);
@@ -435,6 +436,7 @@ const ModuloCheckout = (() => {
   /* --- Abrir / cerrar modal --- */
   const abrir = () => {
     if (!ModuloCarrito.contarUnidades() || ModuloCarrito.faltaMinimo() > 0) return;
+    if (typeof ModuloCanales !== 'undefined') ModuloCanales.medir('iniciar_pago');
     cotizacion = null;
     mostrarModal();
   };

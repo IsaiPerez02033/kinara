@@ -534,6 +534,23 @@
 .detalle-galeria button[aria-current] { border-color: var(--color-blanco); opacity: 1; }
 .detalle-galeria img { width: 100%; height: 100%; display: block; }
 
+.detalle-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.detalle-compartir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--radio-full);
+  box-shadow: inset 0 0 0 1px var(--color-borde);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  color: var(--color-blanco);
+  transition: background-color var(--transicion-rapida), transform 0.15s ease;
+}
+.detalle-compartir:hover { background-color: var(--color-grafito-2); }
+.detalle-compartir:active { transform: scale(0.97); }
+
 .detalle-titulo {
   margin: 0.35rem 0 0.75rem;
   font-size: clamp(2rem, 6vw, 2.6rem);
@@ -918,3 +935,80 @@
   font-size: var(--texto-xs);
   line-height: 1.5;
 }
+
+/* -------------------------------------------------------
+   CANALES (js/canales.js): aviso de temporada, WhatsApp,
+   redes y aviso de cookies
+   ------------------------------------------------------- */
+.aviso-temporada {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+  margin: var(--espacio-sm) 0 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radio-md, 14px);
+  background-color: color-mix(in srgb, var(--bermellon) 12%, var(--color-grafito));
+  box-shadow: inset 3px 0 0 var(--bermellon);
+  font-size: var(--texto-sm);
+  color: var(--color-blanco);
+  text-wrap: pretty;
+}
+.aviso-temporada a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.aviso-temporada--carrito { margin: 0 1.25rem 0.5rem; }
+
+.boton-whatsapp {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 52px;
+  padding: 0.6rem 1.1rem 0.6rem 0.85rem;
+  border-radius: var(--radio-full);
+  background-color: #1f8f4e;
+  color: #fff;
+  font-size: var(--texto-sm);
+  font-weight: 600;
+  box-shadow: 0 10px 24px -8px rgba(15, 70, 38, 0.55);
+  transition: transform 0.2s var(--curva-salida), box-shadow 0.2s ease;
+}
+.boton-whatsapp:hover { transform: translateY(-2px); }
+.boton-whatsapp:active { transform: scale(0.97); }
+/* Mientras el carrito, el pago o una ficha están abiertos, el botón se esconde */
+body:has(#carrito-drawer.abierto, #producto-drawer, .aviso-cookies) .boton-whatsapp { opacity: 0; pointer-events: none; }
+@media (max-width: 640px) {
+  .boton-whatsapp { padding: 0; width: 54px; justify-content: center; }
+  .boton-whatsapp span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
+.redes-fila { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-top: 0.4rem; }
+.red-link { display: inline-flex; align-items: center; gap: 0.45rem; }
+
+.aviso-cookies {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 60;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  width: min(640px, calc(100% - 32px));
+  padding: 1rem 1.1rem;
+  border-radius: var(--radio-lg);
+  background-color: var(--tinta);
+  color: var(--hueso);
+  font-size: var(--texto-sm);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.5);
+  --color-blanco: var(--hueso);
+  --color-borde: rgba(243, 241, 236, 0.3);
+  --color-acento: var(--hueso);
+  --color-negro: var(--tinta);
+}
+.aviso-cookies p { flex: 1 1 260px; color: inherit; }
+.aviso-cookies a { text-decoration: underline; }
+.aviso-cookies-botones { display: flex; gap: 0.5rem; margin-left: auto; }

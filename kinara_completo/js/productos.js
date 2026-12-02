@@ -254,6 +254,7 @@ const ModuloProducto = (() => {
     document.body.style.overflow = '';
     setTimeout(() => { drawer.remove(); overlay?.remove(); }, 350);
     origenFoco?.focus({ preventScroll: true });
+    document.dispatchEvent(new CustomEvent('kinara:detalle-cerrado'));
   };
 
   const abrirDetalle = async (id) => {
@@ -264,6 +265,25 @@ const ModuloProducto = (() => {
       return;
     }
     mostrarDrawer(data);
+  };
+
+  /* --- Compartir: cada producto tiene su dirección (/producto/<slug>, api/producto.js) --- */
+  const urlDe = (p) => `${location.origin}/producto/${p.slug || p.id}`;
+  const compartir = async (p, boton) => {
+    const url = urlDe(p);
+    if (navigator.share) {
+      try { await navigator.share({ title: p.nombre, text: `${p.nombre} — Kinara`, url }); } catch { /* lo cerró */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      const texto = boton.querySelector('span');
+      texto.textContent = 'Link copiado';
+      setTimeout(() => { texto.textContent = 'Compartir'; }, 2200);
+    } catch {
+      try { window.prompt('Copia el link de esta pieza:', url); }
+      catch { ModuloCarrito.mostrarMensaje(url); }
+    }
   };
 
   const dato = (nombre, valor) => valor ? `<div><dt>${nombre}</dt><dd>${escHTML(valor)}</dd></div>` : '';
@@ -292,7 +312,13 @@ const ModuloProducto = (() => {
       ${fotos.length > 1 ? `<div class="detalle-galeria" role="group" aria-label="Fotos de ${escHTML(p.nombre)}">
         ${fotos.map((url, i) => `<button type="button" data-foto="${escHTML(url)}" aria-label="Ver foto ${i + 1}" ${i === 0 ? 'aria-current="true"' : ''}><img src="${escHTML(url)}" alt="" loading="lazy"></button>`).join('')}
       </div>` : ''}
-      <span class="tarjeta-coleccion">${escHTML(categoria)}</span>
+      <div class="detalle-cabeza">
+        <span class="tarjeta-coleccion">${escHTML(categoria)}</span>
+        <button type="button" class="detalle-compartir" id="detalle-compartir" aria-label="Compartir ${escHTML(p.nombre)}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+          <span>Compartir</span>
+        </button>
+      </div>
       <h2 class="detalle-titulo">${escHTML(p.nombre)}</h2>
       <span class="badge-stock ${badge.clase}"><span class="punto"></span>${badge.texto}</span>
       <p class="detalle-descripcion">${escHTML(p.descripcion)}</p>
@@ -320,6 +346,7 @@ const ModuloProducto = (() => {
     document.body.append(overlay, drawer);
     document.body.style.overflow = 'hidden';
     drawer.querySelector('#detalle-cerrar').addEventListener('click', cerrar);
+    drawer.querySelector('#detalle-compartir').addEventListener('click', (e) => compartir(p, e.currentTarget));
     const verFoto = (i) => {
       const principal = drawer.querySelector('#detalle-foto');
       const botones = [...drawer.querySelectorAll('[data-foto]')];
@@ -451,6 +478,14 @@ const ModuloContacto = (() => {
 
 /* --- Inicialización --- */
 document.addEventListener('DOMContentLoaded', async () => {
+  // En /producto/<slug> (api/producto.js) la ficha se abre sola; al cerrarla queda la tienda en /
+  const desdeLink = window.KINARA_PRODUCTO;
+  if (desdeLink?.id) {
+    ModuloProducto.abrirDetalle(desdeLink.id);
+    document.addEventListener('kinara:detalle-cerrado', () => {
+      if (location.pathname.startsWith('/producto/')) history.replaceState(null, '', '/' + location.search);
+    }, { once: true });
+  }
   if (document.getElementById('catalogo-grid')) await ModuloCatalogo.iniciar();
   document.getElementById('form-contacto')?.addEventListener('submit', ModuloContacto.enviar);
 });
