@@ -7,28 +7,32 @@
   top: 100%;
   left: 0;
   right: 0;
-  height: 34px;
   margin-top: -6px;
   pointer-events: none;
   overflow: hidden;
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
-.navidad-luces svg { display: block; }
+.navidad-luces svg { display: block; overflow: visible; }
 #header.solido .navidad-luces { opacity: 0; transform: translateY(-10px); }
 
 .navidad-cable {
   fill: none;
-  stroke: rgba(243, 241, 236, 0.45);
-  stroke-width: 1.2;
+  stroke: #3b4a3a;
+  stroke-width: 1.3;
 }
-.navidad-foco ellipse {
-  fill: var(--foco);
-  filter: drop-shadow(0 0 4px var(--foco));
-  animation: navidad-brillo 2.4s ease-in-out var(--retraso) infinite;
+.navidad-cable--2 { stroke: #263126; stroke-width: 1.1; }
+
+/* Cada foco con su propia luz alrededor del vidrio */
+.navidad-vidrio { filter: drop-shadow(0 0 3px var(--brillo)) drop-shadow(0 0 7px var(--brillo)); }
+
+/* El halo respira muy despacio; el foco se queda prendido */
+.navidad-halo {
+  mix-blend-mode: screen;
+  animation: navidad-halo var(--ritmo, 7s) ease-in-out var(--retraso, 0s) infinite;
 }
-@keyframes navidad-brillo {
+@keyframes navidad-halo {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; filter: none; }
+  50% { opacity: 0.78; }
 }
 
 /* Gorro sobre la marca del logo */
@@ -46,20 +50,24 @@
 }
 #header.solido .navidad-gorro { left: 8px; top: -11px; width: 26px; }
 
-/* Nieve en la portada (sobre la impresora, bajo el texto) y en el pie */
+/* Nieve sobre todo el sitio: debajo del encabezado, del botón de WhatsApp,
+   del carrito y de los menús; nunca recibe clics. */
 .navidad-nieve {
-  position: absolute;
+  position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 39;
   pointer-events: none;
 }
-#footer { isolation: isolate; }
-#footer > .navidad-nieve { z-index: -1; }
+
+/* Lugar para el montón al final del pie, sin tapar el texto */
+.navidad #footer { padding-bottom: calc(var(--espacio-md) + 64px); }
 
 /* Celular en vertical: un poco más de aire bajo las luces */
 @media (max-width: 860px) and (orientation: portrait) {
   .navidad .hero-capitulo { padding-top: calc(var(--altura-header) + 1.5rem); }
+  .navidad #footer { padding-bottom: calc(var(--espacio-md) + 48px); }
 }
 /* Celular en horizontal: no hay altura para las luces */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -67,6 +75,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .navidad-foco ellipse { animation: none; }
+  .navidad-halo { animation: none; }
   .navidad-luces, .navidad-gorro { transition: none; }
 }

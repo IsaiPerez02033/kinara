@@ -22,7 +22,7 @@ Las fichas y los modelos descartados por licencia se anotan en `productos-nuevos
 | `kinara_completo/js/secciones.js` | La tienda lee las secciones de la tabla `colecciones` y las acomoda en mosaico, filtros y pie. |
 | `kinara_completo/js/temporadas.js` | Colecciones de temporada (Navidad…): tabla `temporadas` + `producto_temporadas`. Banner arriba de categorías, botón en filtros y catálogo agrupado por sección; link `/#coleccion-<slug>`. En el panel: botón Colecciones y casillas en el editor de producto. |
 | `kinara_completo/api/producto.js` | `/producto/<slug>`: la página de inicio con título, foto para compartir y datos de Google del producto; la ficha se abre sola. `api/sitemap.js` arma `/sitemap.xml` con cada producto. |
-| `kinara_completo/js/navidad.js` + `css/navidad.css` | Adornos de Navidad (luces, gorro en el logo, nieve). Se prenden solos entre `DESDE` y `HASTA`; fuera de esas fechas no cargan nada. Prueba: `?navidad=1` / `?navidad=0`. |
+| `kinara_completo/js/navidad.js` + `css/navidad.css` | Adornos de Navidad (serie de luces, gorro en el logo, nieve en todo el sitio que se amontona al final del pie; el montón se guarda en sessionStorage). Se prenden solos entre `DESDE` y `HASTA`; fuera de esas fechas no cargan nada. Prueba: `?navidad=1` / `?navidad=0`. |
 | `kinara_completo/js/canales.js` | Redes (Instagram, TikTok), botón de WhatsApp, medición (GA4, Meta y TikTok, con aviso de cookies) y aviso de temporada. Todo en `CONFIG`: lo vacío no se muestra. |
 | `sql/` | Migraciones numeradas y Edge Functions (`*.ts`). |
 | `herramientas/render/` | Estudio de render en Blender (`estudio.py`, `foto_producto.py`, `tmf2obj.py`). |
