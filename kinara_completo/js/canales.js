@@ -12,11 +12,11 @@
 const ModuloCanales = (() => {
   const CONFIG = {
     redes: {
-      instagram: '',   // ej. 'kinaramx' (sin @)
-      tiktok: '',      // ej. 'kinaramx' (sin @)
+      instagram: 'kinaramx_',   // ej. 'kinaramx' (sin @)
+      tiktok: 'kinaramx_',      // ej. 'kinaramx' (sin @)
     },
     whatsapp: {
-      numero: '',      // 10 dígitos, ej. '5512345678'
+      numero: '5645915734',      // 10 dígitos, ej. '5512345678'
       mensaje: 'Hola, vi la tienda de Kinara y tengo una pregunta.',
     },
     medicion: {
