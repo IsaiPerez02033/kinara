@@ -1,0 +1,72 @@
+/* navidad.css — Solo lo carga js/navidad.js en temporada. */
+
+/* Luces bajo el encabezado: visibles con la barra de ancho completo;
+   al volverse cápsula flotante se recogen. */
+.navidad-luces {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 34px;
+  margin-top: -6px;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.navidad-luces svg { display: block; }
+#header.solido .navidad-luces { opacity: 0; transform: translateY(-10px); }
+
+.navidad-cable {
+  fill: none;
+  stroke: rgba(243, 241, 236, 0.45);
+  stroke-width: 1.2;
+}
+.navidad-foco ellipse {
+  fill: var(--foco);
+  filter: drop-shadow(0 0 4px var(--foco));
+  animation: navidad-brillo 2.4s ease-in-out var(--retraso) infinite;
+}
+@keyframes navidad-brillo {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; filter: none; }
+}
+
+/* Gorro sobre la marca del logo */
+#header .logo { position: relative; }
+.navidad-gorro {
+  position: absolute;
+  left: 10px;
+  top: -13px;
+  width: 30px;
+  height: 24px;
+  transform: rotate(-14deg);
+  pointer-events: none;
+  transition: left 0.5s var(--curva-salida), top 0.5s var(--curva-salida), width 0.5s var(--curva-salida);
+  filter: drop-shadow(0 1px 1px rgba(27, 29, 33, 0.25));
+}
+#header.solido .navidad-gorro { left: 8px; top: -11px; width: 26px; }
+
+/* Nieve en la portada (sobre la impresora, bajo el texto) y en el pie */
+.navidad-nieve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#footer { isolation: isolate; }
+#footer > .navidad-nieve { z-index: -1; }
+
+/* Celular en vertical: un poco más de aire bajo las luces */
+@media (max-width: 860px) and (orientation: portrait) {
+  .navidad .hero-capitulo { padding-top: calc(var(--altura-header) + 1.5rem); }
+}
+/* Celular en horizontal: no hay altura para las luces */
+@media (max-height: 500px) and (orientation: landscape) {
+  .navidad-luces { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navidad-foco ellipse { animation: none; }
+  .navidad-luces, .navidad-gorro { transition: none; }
+}
