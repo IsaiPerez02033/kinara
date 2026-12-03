@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="../css/variables.css?v=3" />
-  <link rel="stylesheet" href="../css/admin.css?v=4" />
+  <link rel="stylesheet" href="../css/admin.css?v=5" />
   <link rel="stylesheet" href="../css/movimiento.css?v=3" />
 </head>
 
@@ -98,6 +98,24 @@
 
         <div class="a-cifras" id="resumen-cifras">
           <div class="a-cargando" style="grid-column: 1 / -1; height: 160px"></div>
+        </div>
+
+        <!-- Semana contra la anterior: los números de la junta del lunes -->
+        <div class="a-caja a-semana">
+          <h2 class="a-caja-titulo">
+            <span><span id="semana-titulo">La semana pasada</span> <small class="a-tenue" id="semana-fechas"></small></span>
+            <span class="a-semana-nav">
+              <button type="button" data-semana="1" aria-label="Ver la semana anterior">‹</button>
+              <button type="button" data-semana="-1" aria-label="Ver la semana siguiente">›</button>
+            </span>
+          </h2>
+          <div class="a-semana-cuerpo">
+            <div class="a-semana-cifras" id="semana-cifras"></div>
+            <div class="a-semana-top">
+              <h3 class="a-semana-subtitulo">Lo más vendido</h3>
+              <div id="semana-top"></div>
+            </div>
+          </div>
         </div>
 
         <div class="a-columnas">
@@ -461,6 +479,6 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
   <script defer src="../js/movimiento.js"></script>
   <script defer src="../js/lib/supabase.js"></script>
-  <script defer src="../js/admin.js?v=8"></script>
+  <script defer src="../js/admin.js?v=9"></script>
 </body>
 </html>

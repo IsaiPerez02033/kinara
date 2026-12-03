@@ -564,6 +564,48 @@ button.a-cifra:hover::after { background: var(--tinta); color: var(--hueso); tra
 
 .a-cifra-nota { margin-top: 0.45rem; font-size: 0.8125rem; color: var(--a-tenue); }
 
+
+/* Resumen: la semana contra la anterior */
+.a-semana { margin-bottom: 12px; }
+.a-semana .a-caja-titulo small { margin-left: 0.4rem; font-size: 0.8125rem; font-weight: 500; }
+.a-semana-nav { display: inline-flex; gap: 0.3rem; }
+.a-semana-nav button { min-width: 32px; font-size: 0.95rem; line-height: 1; }
+.a-semana-nav button:disabled { opacity: 0.35; pointer-events: none; }
+.a-semana-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 0 0.5rem 0.5rem;
+}
+.a-semana-fila {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 5.5rem 4.5rem 4.25rem;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid var(--a-linea);
+  font-size: 0.875rem;
+}
+.a-semana-fila > span:first-child small { display: block; color: var(--a-tenue); font-size: 0.75rem; }
+.a-semana-fila strong, .a-semana-fila > span:nth-child(3) { text-align: right; }
+.a-semana-fila strong { font-weight: 600; }
+.a-semana-cabeza { border-top: 0; padding-top: 0; color: var(--a-tenue); font-size: 0.75rem; }
+.a-semana-cabeza span:nth-child(2), .a-semana-cabeza span:nth-child(3) { text-align: right; }
+.a-cambio { justify-self: end; font-size: 0.75rem; font-weight: 600; color: var(--a-tenue); white-space: nowrap; }
+.a-cambio.sube { color: #2f7a43; }
+.a-cambio.baja { color: var(--color-error, #a3402f); }
+.a-semana-subtitulo { margin: 0; padding: 0 0.75rem 0.6rem; font-size: 0.8125rem; font-weight: 600; color: var(--a-tenue); }
+.a-semana-top .a-fila { margin: 0; }
+
+@media (max-width: 1180px) {
+  .a-semana-cuerpo { grid-template-columns: 1fr; }
+  .a-semana-top { margin-top: 0.75rem; }
+}
+@media (max-width: 480px) {
+  .a-semana-fila { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .a-semana-fila .a-cambio { display: none; }
+}
+
 .a-columnas {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);

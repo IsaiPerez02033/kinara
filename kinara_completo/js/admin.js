@@ -33,6 +33,7 @@
     filtroPedidos: '',
     filtroRespondidos: false,
     filtroCot: 'nueva',
+    semanasAtras: 1,   // Resumen: 1 = la semana pasada, 0 = la que va
     ajustes: null,
     editor: null
   };
@@ -102,11 +103,121 @@
     el.hidden = !n;
   };
 
+  /* ---------- Resumen: la semana contra la anterior ----------
+     Lunes a domingo en hora de CDMX (UTC−6 todo el año). */
+  const lunesCDMX = (atras) => {
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
+    const d = new Date(`${hoy}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 * atras);
+    return new Date(`${d.toISOString().slice(0, 10)}T00:00:00-06:00`);
+  };
+  const SEMANA_MS = 7 * 24 * 3600 * 1000;
+  const COBRADO = ['pagado', 'en_produccion', 'enviado', 'entregado'];
+  const diaMes = (d) => new Date(d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
+
+  const cargarSemana = async () => {
+    const atras = estado.semanasAtras;
+    const ini = lunesCDMX(atras);
+    const fin = new Date(ini.getTime() + SEMANA_MS);
+    const iniAnt = new Date(ini.getTime() - SEMANA_MS);
+    $('#semana-titulo').textContent = atras === 0 ? 'Esta semana' : atras === 1 ? 'La semana pasada' : `Hace ${atras} semanas`;
+    $('#semana-fechas').textContent = `${diaMes(ini)} al ${diaMes(fin.getTime() - 1)}`;
+    $('[data-semana="-1"]').disabled = atras === 0;
+    $('#semana-cifras').innerHTML = cargando(1);
+    $('#semana-top').innerHTML = '';
+
+    // Pedidos de las dos semanas con sus piezas (con respaldo si falta alguna columna)
+    const rango = (q, a, b) => q.gte('created_at', a.toISOString()).lt('created_at', b.toISOString());
+    let r = await rango(db.from('pedidos').select('id, estado, total, costo_envio, created_at, pedido_items (cantidad, precio_unitario, concepto, productos (nombre))'), iniAnt, fin);
+    if (r.error) r = await rango(db.from('pedidos').select('id, estado, total, created_at, pedido_items (cantidad, precio_unitario, productos (nombre))'), iniAnt, fin);
+    if (atras !== estado.semanasAtras) return;   // ya pidieron otra semana
+    if (r.error) { $('#semana-cifras').innerHTML = vacio('No pude cargar la semana.', ' Dale Actualizar.'); return; }
+
+    const contar = async (tabla, a, b) => {
+      const { count, error } = await rango(db.from(tabla).select('*', { count: 'exact', head: true }), a, b);
+      return error ? null : count;
+    };
+    const [cotS, cotA, resS, resA, cliS, cliA] = await Promise.all([
+      contar('cotizaciones', ini, fin), contar('cotizaciones', iniAnt, ini),
+      contar('resenas', ini, fin), contar('resenas', iniAnt, ini),
+      contar('clientes', ini, fin), contar('clientes', iniAnt, ini),
+    ]);
+    if (atras !== estado.semanasAtras) return;
+
+    const resumir = (lista) => {
+      const cobrados = lista.filter((p) => COBRADO.includes(p.estado));
+      const ventas = cobrados.reduce((s, p) => s + Number(p.total), 0);
+      const envio = cobrados.reduce((s, p) => s + Number(p.costo_envio || 0), 0);
+      return {
+        pedidos: cobrados.length,
+        ventas,
+        piezasPesos: ventas - envio,
+        ticket: cobrados.length ? ventas / cobrados.length : null,
+        piezas: cobrados.reduce((s, p) => s + (p.pedido_items || []).reduce((t, i) => t + i.cantidad, 0), 0),
+        sinPagar: lista.filter((p) => p.estado === 'pendiente').length,
+        cancelados: lista.filter((p) => p.estado === 'cancelado').length,
+        cobrados,
+      };
+    };
+    const esta = resumir(r.data.filter((p) => new Date(p.created_at) >= ini));
+    const ant = resumir(r.data.filter((p) => new Date(p.created_at) < ini));
+
+    // Flecha de cambio; en "malo" subir es mala señal (pagos sin terminar, cancelados)
+    const cambio = (a, b, malo = false) => {
+      if (a == null || b == null) return '';
+      if (a === b) return '<span class="a-cambio">igual</span>';
+      if (!b) return `<span class="a-cambio ${malo ? 'baja' : 'sube'}">nuevo</span>`;
+      const pct = Math.round(((a - b) / b) * 100);
+      const sube = a > b;
+      return `<span class="a-cambio ${sube !== malo ? 'sube' : 'baja'}">${sube ? '▲' : '▼'} ${Math.abs(pct)}%</span>`;
+    };
+    const fila = (nombre, a, b, ver = (v) => v, nota = '', malo = false) => `
+      <div class="a-semana-fila">
+        <span>${escHTML(nombre)}${nota ? `<small>${escHTML(nota)}</small>` : ''}</span>
+        <strong class="mono">${a == null ? '—' : ver(a)}</strong>
+        <span class="mono a-tenue">${b == null ? '—' : ver(b)}</span>
+        ${cambio(a, b, malo)}
+      </div>`;
+
+    $('#semana-cifras').innerHTML = `
+      <div class="a-semana-fila a-semana-cabeza"><span></span><span>${atras === 0 ? 'Esta' : 'Semana'}</span><span>Anterior</span><span></span></div>
+      ${fila('Ventas', esta.ventas, ant.ventas, dinero, 'con envío')}
+      ${fila('Pedidos pagados', esta.pedidos, ant.pedidos)}
+      ${fila('Ticket promedio', esta.ticket, ant.ticket, dinero)}
+      ${fila('Ventas en piezas', esta.piezasPesos, ant.piezasPesos, dinero, 'sin envío')}
+      ${fila('Piezas vendidas', esta.piezas, ant.piezas)}
+      ${fila('Pagos sin terminar', esta.sinPagar, ant.sinPagar, undefined, 'llegaron a pagar y no pagaron', true)}
+      ${fila('Cancelados', esta.cancelados, ant.cancelados, undefined, '', true)}
+      ${fila('Cotizaciones', cotS, cotA)}
+      ${fila('Reseñas', resS, resA)}
+      ${fila('Clientes nuevos', cliS, cliA)}`;
+
+    // Lo más vendido de la semana, por piezas
+    const porProducto = new Map();
+    esta.cobrados.forEach((p) => (p.pedido_items || []).forEach((i) => {
+      const nombre = i.productos?.nombre || i.concepto || 'Pieza a medida';
+      const v = porProducto.get(nombre) || { piezas: 0, pesos: 0 };
+      v.piezas += i.cantidad;
+      v.pesos += i.cantidad * Number(i.precio_unitario);
+      porProducto.set(nombre, v);
+    }));
+    const top = [...porProducto].sort((a, b) => b[1].piezas - a[1].piezas || b[1].pesos - a[1].pesos).slice(0, 5);
+    $('#semana-top').innerHTML = top.length
+      ? top.map(([nombre, v]) => `
+          <div class="a-fila">
+            <div class="a-fila-principal"><strong>${escHTML(nombre)}</strong></div>
+            <span class="mono">${v.piezas} ${v.piezas === 1 ? 'pza' : 'pzas'}</span>
+            <span class="mono a-tenue">${dinero(v.pesos)}</span>
+          </div>`).join('')
+      : vacio('Sin ventas esta semana.', '');
+  };
+
   /* ---------- Resumen ---------- */
   const cargarResumen = async () => {
     $('#resumen-fecha').textContent = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('#resumen-pedidos').innerHTML = cargando(3);
     $('#resumen-mensajes').innerHTML = cargando(3);
+    cargarSemana();
 
     const [pedidosR, productosR, mensajesR] = await Promise.all([
       db.from('pedidos').select('id, estado, total, created_at, contacto_nombre, clientes (nombre, email)').order('created_at', { ascending: false }).limit(300),
@@ -1569,6 +1680,13 @@
         return;
       }
       if (e.target.closest('[data-recargar]')) { CARGAR[panelActual()](); return; }
+
+      const semana = e.target.closest('[data-semana]');
+      if (semana) {
+        estado.semanasAtras = Math.max(0, estado.semanasAtras + Number(semana.dataset.semana));
+        cargarSemana();
+        return;
+      }
 
       const editar = e.target.closest('[data-editar]');
       if (editar) { abrirEditor(editar.dataset.editar); return; }
