@@ -664,7 +664,7 @@
   .categoria-a:hover .pieza-foto { transform: translateX(50%) translateY(-8px) scale(1.02); }
   .categorias-grid.reacomodado .categoria-a:hover .pieza-foto { transform: translateY(-8px) scale(1.02); }
   .categoria-medida:hover .flecha-circulo { background-color: var(--hueso); color: var(--tinta); }
-  .filtro-btn:hover { color: var(--color-blanco); }
+  .filtro-btn:not(.activo):hover { color: var(--color-blanco); background-color: rgba(27, 29, 33, 0.06); }
   .contacto-datos a:hover { color: var(--ocre); }
 }
 
